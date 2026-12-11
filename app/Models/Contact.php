@@ -42,5 +42,4 @@ class Contact extends Model
             default => '不明'
         };
     }
-
 }
