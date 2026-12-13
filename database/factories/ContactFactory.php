@@ -20,8 +20,8 @@ class ContactFactory extends Factory
     {
         return [
             'category_id' => Category::inRandomOrder()->value('id'),
-            'first_name' => fake()->firstName(),
-            'last_name' => fake()->lastName(),
+            'first_name' => fake()->lastName(),
+            'last_name' => fake()->firstName(),
             'gender' => fake()->numberBetween(1, 3),
             'email' => fake()->unique()->safeEmail(),
             'tel' => fake()->numerify(fake()->randomElement(['090########', '080########', '070########'])),

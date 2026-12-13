@@ -1,5 +1,10 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\EventServiceProvider;
+use App\Providers\FortifyServiceProvider;
+use App\Providers\RouteServiceProvider;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
 
@@ -159,17 +164,6 @@ return [
             /*
              * Package Service Providers...
              */
-
-<<<<<<< Updated upstream
-        /*
-         * Application Service Providers...
-         */
-        App\Providers\AppServiceProvider::class,
-        App\Providers\AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
-        App\Providers\EventServiceProvider::class,
-        App\Providers\RouteServiceProvider::class,
-=======
             /*
              * Application Service Providers...
              */
@@ -179,7 +173,6 @@ return [
         EventServiceProvider::class,
         RouteServiceProvider::class,
         FortifyServiceProvider::class,
->>>>>>> Stashed changes
     ])->toArray(),
 
     /*
