@@ -27,7 +27,7 @@ class ContactFactory extends Factory
             'tel' => fake()->numerify(fake()->randomElement(['090########', '080########', '070########'])),
             'address' => fake()->address(),
             'building' => fake()->optional()->secondaryAddress(),
-            'detail' => fake()->text(120),
+            'detail' => fake()->realText(120),
 
         ];
     }
