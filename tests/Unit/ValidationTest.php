@@ -7,6 +7,7 @@ use App\Http\Requests\ContactRequest;
 use App\Http\Requests\TagRequest;
 use App\Models\Category;
 use App\Models\Tag;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -16,15 +17,21 @@ class ValidationTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @param  class-string<AdminRequest|ContactRequest|TagRequest>  $requestClass
+     */
+    private function validateRequest(string $requestClass, array $data): ValidatorContract
+    {
+        $request = new $requestClass;
+
+        return Validator::make($data, $request->rules());
+    }
+
     /** @test */
     public function 有効なキーワード_性別_カテゴリ_日付フィルタが通過する(): void
     {
         // Arrange
-        $category = Category::create([
-            'content' => 'テストカテゴリ',
-        ]);
-
-        $request = new AdminRequest;
+        $category = Category::create(['content' => 'テストカテゴリ']);
         $data = [
             'keyword' => '山田',
             'gender' => 1,
@@ -33,7 +40,7 @@ class ValidationTest extends TestCase
         ];
 
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(AdminRequest::class, $data);
 
         // Assert
         $this->assertFalse($validator->fails());
@@ -42,14 +49,8 @@ class ValidationTest extends TestCase
     /** @test */
     public function 不正な性別値はバリデーションエラーになる(): void
     {
-        // Arrange
-        $request = new AdminRequest;
-        $data = [
-            'gender' => 999,
-        ];
-
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(AdminRequest::class, ['gender' => 999]);
 
         // Assert
         $this->assertTrue($validator->fails());
@@ -60,14 +61,9 @@ class ValidationTest extends TestCase
     public function 全ての必須項目とタグ入力を受け付ける(): void
     {
         // Arrange
-        $category = Category::create([
-            'content' => 'テスト',
-        ]);
-        $tag = Tag::create([
-            'name' => 'テスト',
-        ]);
+        $category = Category::create(['content' => 'テスト']);
+        $tag = Tag::create(['name' => 'テスト']);
 
-        $request = new ContactRequest;
         $data = [
             'last_name' => 'テスト',
             'first_name' => '太郎',
@@ -82,7 +78,7 @@ class ValidationTest extends TestCase
         ];
 
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(ContactRequest::class, $data);
 
         // Assert
         $this->assertFalse($validator->fails());
@@ -92,12 +88,11 @@ class ValidationTest extends TestCase
     public function 不正な電話番号形式は拒否される(): void
     {
         // Arrange
-        $request = new ContactRequest;
         $invalidTels = ['090-1234-5678', '090123456', '090123456789', '０９０１２３４５６７８'];
 
         // Act & Assert
         foreach ($invalidTels as $invalidTel) {
-            $validator = Validator::make(['tel' => $invalidTel], $request->rules());
+            $validator = $this->validateRequest(ContactRequest::class, ['tel' => $invalidTel]);
 
             $this->assertTrue($validator->fails(), "電話番号 [{$invalidTel}] が拒否されませんでした。");
             $this->assertArrayHasKey('tel', $validator->errors()->toArray());
@@ -107,14 +102,10 @@ class ValidationTest extends TestCase
     /** @test */
     public function 有効なタグ名を受け付ける(): void
     {
-        // Arrange
-        $request = new TagRequest;
-        $data = [
-            'name' => str_repeat('あ', 50), // 50文字ちょうど（上限）
-        ];
-
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(TagRequest::class, [
+            'name' => str_repeat('あ', 50), // 50文字ちょうど（上限）
+        ]);
 
         // Assert
         $this->assertFalse($validator->fails());
@@ -123,14 +114,8 @@ class ValidationTest extends TestCase
     /** @test */
     public function タグ名が未入力の場合は拒否される(): void
     {
-        // Arrange
-        $request = new TagRequest;
-        $data = [
-            'name' => '',
-        ];
-
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(TagRequest::class, ['name' => '']);
 
         // Assert
         $this->assertTrue($validator->fails());
@@ -140,14 +125,10 @@ class ValidationTest extends TestCase
     /** @test */
     public function タグ名が51文字以上の場合は拒否される(): void
     {
-        // Arrange
-        $request = new TagRequest;
-        $data = [
-            'name' => str_repeat('あ', 51), // 51文字（上限超過）
-        ];
-
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(TagRequest::class, [
+            'name' => str_repeat('あ', 51), // 51文字（上限超過）
+        ]);
 
         // Assert
         $this->assertTrue($validator->fails());
@@ -158,17 +139,10 @@ class ValidationTest extends TestCase
     public function 重複するタグ名は拒否される(): void
     {
         // Arrange
-        Tag::create([
-            'name' => '既存タグ',
-        ]);
-
-        $request = new TagRequest;
-        $data = [
-            'name' => '既存タグ',
-        ];
+        Tag::create(['name' => '既存タグ']);
 
         // Act
-        $validator = Validator::make($data, $request->rules());
+        $validator = $this->validateRequest(TagRequest::class, ['name' => '既存タグ']);
 
         // Assert
         $this->assertTrue($validator->fails());
@@ -182,9 +156,13 @@ class ValidationTest extends TestCase
         $targetTag = Tag::create(['name' => '質問']);
         Tag::create(['name' => '要望']);
 
-        $uniqueRule = Rule::unique('tags', 'name')->ignore($targetTag->id);
         $rules = [
-            'name' => ['required', 'string', 'max:50', $uniqueRule],
+            'name' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('tags', 'name')->ignore($targetTag->id),
+            ],
         ];
 
         // Act

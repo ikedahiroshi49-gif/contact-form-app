@@ -14,6 +14,22 @@ class ContactControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function validContactPayload(?int $categoryId = null, array $tagIds = []): array
+    {
+        return [
+            'category_id' => $categoryId,
+            'first_name' => 'テスト',
+            'last_name' => '太郎',
+            'gender' => 1,
+            'email' => 'test@example.com',
+            'tel' => '09012345678',
+            'address' => 'test県',
+            'building' => 'testアパート',
+            'detail' => 'テスト',
+            'tag_ids' => $tagIds,
+        ];
+    }
+
     /** @test */
     public function お問い合わせフォーム入力ページが表示されカテゴリとタグが渡される(): void
     {
@@ -21,7 +37,7 @@ class ContactControllerTest extends TestCase
         $this->seed(CategorySeeder::class);
         $this->seed(TagSeeder::class);
 
-        $firstCategoryName = Category::query()->value('name');
+        $firstCategoryContent = Category::query()->value('content');
         $firstTagName = Tag::query()->value('name');
 
         // Act
@@ -32,8 +48,8 @@ class ContactControllerTest extends TestCase
         $response->assertViewHas('categories');
         $response->assertViewHas('tags');
 
-        if ($firstCategoryName !== null) {
-            $response->assertSee($firstCategoryName);
+        if ($firstCategoryContent !== null) {
+            $response->assertSee($firstCategoryContent);
         }
 
         if ($firstTagName !== null) {
@@ -62,18 +78,10 @@ class ContactControllerTest extends TestCase
         $category = Category::query()->first();
         $tag = Tag::query()->first();
 
-        $payload = [
-            'category_id' => $category?->id,
-            'first_name' => 'テスト',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'test@example.com',
-            'tel' => '09012345678',
-            'address' => 'test県',
-            'building' => 'testアパート',
-            'detail' => 'テスト',
-            'tag_ids' => array_values(array_filter([$tag?->id])),
-        ];
+        $payload = $this->validContactPayload(
+            $category?->id,
+            array_values(array_filter([$tag?->id]))
+        );
 
         // Act
         $response = $this->post(route('contact.confirm'), $payload);
@@ -91,46 +99,13 @@ class ContactControllerTest extends TestCase
             'テスト',
         ]);
 
-        if ($category?->name !== null) {
-            $response->assertSee($category->name);
+        if ($category?->content !== null) {
+            $response->assertSee($category->content);
         }
 
         if ($tag?->name !== null) {
             $response->assertSee($tag->name);
         }
-    }
-
-    /** @test */
-    public function お問い合わせフォーム確認時にバリデーションになる(): void
-    {
-        // Arrange
-        $invalidPayload = [
-            'category_id' => null,
-            'first_name' => '',
-            'last_name' => '',
-            'gender' => '',
-            'email' => 'invalid-email',
-            'tel' => '',
-            'address' => '',
-            'detail' => '',
-        ];
-
-        // Act
-        $response = $this->post(route('contact.confirm'), $invalidPayload);
-
-        // Assert
-        $response->assertStatus(302);
-        $response->assertRedirect();
-        $response->assertSessionHasErrors([
-            'category_id',
-            'first_name',
-            'last_name',
-            'gender',
-            'email',
-            'tel',
-            'address',
-            'detail',
-        ]);
     }
 
     /** @test */
@@ -141,36 +116,14 @@ class ContactControllerTest extends TestCase
         $this->seed(TagSeeder::class);
         $category = Category::query()->first();
         $tags = Tag::query()->take(2)->get();
-
-        $payload = [
-            'category_id' => $category?->id,
-            'first_name' => 'テスト',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'test@example.com',
-            'tel' => '09012345678',
-            'address' => 'test県',
-            'building' => 'testアパート',
-            'detail' => 'テスト',
-            'tag_ids' => $tags->pluck('id')->all(),
-        ];
+        $payload = $this->validContactPayload($category?->id, $tags->pluck('id')->all());
 
         // Act
         $response = $this->post(route('contact.store'), $payload);
 
         // Assert
         $response->assertRedirect('/thanks');
-        $this->assertDatabaseHas('contacts', [
-            'category_id' => $category?->id,
-            'first_name' => 'テスト',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'test@example.com',
-            'tel' => '09012345678',
-            'address' => 'test県',
-            'building' => 'testアパート',
-            'detail' => 'テスト',
-        ]);
+        $this->assertDatabaseHas('contacts', collect($payload)->except('tag_ids')->all());
 
         $contact = Contact::query()
             ->where('email', 'test@example.com')
@@ -184,41 +137,45 @@ class ContactControllerTest extends TestCase
         }
     }
 
-    /** @test */
-    public function お問い合わせ送信時にバリデーションエラーとなる(): void
-    {
+    /**
+     * @test
+     *
+     * @dataProvider confirmValidationProvider
+     */
+    public function お問い合わせフォーム確認時に各項目ごとのエラーメッセージが表示される(
+        array $overrides,
+        string $field,
+        string $expectedMessage
+    ): void {
         // Arrange
-        $invalidPayload = [
-            'category_id' => null,
-            'first_name' => '',
-            'last_name' => '',
-            'gender' => '',
-            'email' => 'invalid-email',
-            'tel' => '123',
-            'address' => '',
-            'building' => '',
-            'detail' => '',
-            'tag_ids' => ['not-an-integer'],
-        ];
+        $this->seed(CategorySeeder::class);
+        $category = Category::query()->first();
+        $payload = array_merge($this->validContactPayload($category?->id), $overrides);
 
         // Act
-        $response = $this->post(route('contact.store'), $invalidPayload);
+        $response = $this->from('/')
+            ->post(route('contact.confirm'), $payload);
 
         // Assert
         $response->assertStatus(302);
-        $response->assertRedirect();
-        $response->assertSessionHasErrors([
-            'category_id',
-            'first_name',
-            'last_name',
-            'gender',
-            'email',
-            'tel',
-            'address',
-            'detail',
-            'tag_ids.0',
-        ]);
-        $this->assertDatabaseCount('contacts', 0);
-        $this->assertDatabaseCount('contact_tag', 0);
+        $response->assertRedirect('/');
+        $response->assertSessionHasErrors([$field => $expectedMessage]);
+        $this->get('/')->assertSee($expectedMessage);
+    }
+
+    public static function confirmValidationProvider(): array
+    {
+        return [
+            'a. 姓が未入力' => [['last_name' => ''], 'last_name', '姓を入力してください'],
+            'b. 名が未入力' => [['first_name' => ''], 'first_name', '名を入力してください'],
+            'c. 性別が未選択' => [['gender' => ''], 'gender', '性別を選択してください'],
+            'd. メールアドレスが未入力' => [['email' => ''], 'email', 'メールアドレスを入力してください'],
+            'e. メール形式ではない' => [['email' => 'invalid-email'], 'email', 'メールアドレスはメール形式で入力してください'],
+            'f. 電話番号が未入力' => [['tel' => ''], 'tel', '電話番号を入力してください'],
+            'g. 住所が未入力' => [['address' => ''], 'address', '住所を入力してください'],
+            'h. お問い合わせの種類が未選択' => [['category_id' => null], 'category_id', 'お問い合わせの種類を選択してください'],
+            'i. お問い合わせ内容が未入力' => [['detail' => ''], 'detail', 'お問い合わせ内容を入力してください'],
+            'j. お問い合わせ内容が120文字を超えた' => [['detail' => str_repeat('あ', 121)], 'detail', 'お問い合わせ内容は120文字以内で入力してください'],
+        ];
     }
 }
