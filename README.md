@@ -1,7 +1,7 @@
-##プロジェクト名
+## プロジェクト名
 COACHTECH　確認テスト　新お問い合わせフォーム
 
-##概要
+## 概要
 Laravel を用いて開発した、お問い合わせ管理および複数タグ（多対多リレーション）対応の新お問い合わせフォームアプリケーションです。
 お問い合わせ種別（カテゴリー）の紐づけやタグ付け、データの登録・一覧表示・検索・削除などの基本操作（CRUD・機能テスト）に対応しています。
 
@@ -60,47 +60,66 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
+```
 
-##環境構築手順
-リポジトリをクローンします。
+## 環境構築手順
+1 リポジトリをクローンします。
 
-Bash
-git clone git@github.com:ikedahiroshi49-gif/contact-form-app.git
-cd contact-form-app
+ ```bash
+ git clone git@github.com:ikedahiroshi49-gif/contact-form-app.git
+ cd contact-form-app
+ ```
 
-環境変数ファイルを作成し、DB接続情報などを設定します。
+2 環境変数ファイルを作成し、DB接続情報などを設定します。
 
-Bash
-cp .env.example .env
+ ```bash
+ cp .env.example .env
+ ```
 
-コンテナ起動・依存パッケージのインストールを行います。
+3 コンテナ起動・依存パッケージのインストールを行います。
 
-Bash
-docker compose up -d --build
-docker compose exec app composer install
-docker compose exec app php artisan key:generate
+ ```bash
+ docker compose up -d --build
+ docker compose exec app composer install
+ docker compose exec app php artisan key:generate
+ ```
 
-マイグレーションおよびシーディングを実行します。
+ 4 フロントエンドの依存パッケージをインストールし、アセットをビルドします（使用している場合）。
 
-Bash
-docker compose exec app php artisan migrate --seed
+```bash
+docker compose exec app npm install
+docker compose exec app npm run build
+```
 
-##使用技術
-・フレームワーク / 言語: Laravel (PHP) / HTML5 / CSS3 (Blade)
+5 マイグレーションおよびシーディングを実行します。
 
-・データベース: MySQL
+```bash
+ docker compose exec app php artisan migrate --seed
+```
 
-・テスト: PHPUnit / Laravel Feature & Unit Test
+## 使用技術
+- フレームワーク / 言語: Laravel (PHP) / HTML5 / CSS3 (Blade) / REST API (JSON)
 
-・開発環境・ツール: Docker / Git / GitHub
+- データベース: MySQL
 
-##API エンドポイント一覧
+- テスト: PHPUnit / Laravel Feature & Unit Test
 
-##開発環境URL
+- 開発環境・ツール: Docker / Laravel Sail / phpMyAdmin / Git / GitHub / Postman
 
-・アプリケーション: http://localhost/
+## API エンドポイント一覧
 
-・phpMyAdmin: http://localhost:8080/
+| メソッド | エンドポイント | 概要 |
+| GET | /api/v1/contacts | お問い合わせ一覧取得（検索・ページネーション対応） |
+| GET | /api/v1/contacts/{id} | お問い合わせ詳細取得 |
+| POST | /api/v1/contacts | お問い合わせ新規作成 |
+| PUT | /api/v1/contacts/{id} | お問い合わせ更新・タグ同期 |
+| DELETE | /api/v1/contacts/{id} | お問い合わせ削除 |
 
-##作成者
+## 開発環境URL
+
+- アプリケーション: http://localhost/
+
+- phpMyAdmin: http://localhost:8080/
+
+## 作成者
 池田　悠
