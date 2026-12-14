@@ -15,8 +15,8 @@ class ExportContactRequestTest extends TestCase
     /** @test */
     public function 正しいフィルタ条件を受け付ける(): void
     {
+        // Arrange
         $category = Category::create(['content' => '配送について']);
-
         $request = new ExportContactRequest;
         $data = [
             'keyword' => '山田',
@@ -25,27 +25,36 @@ class ExportContactRequestTest extends TestCase
             'date' => '2026-01-15',
         ];
 
+        // Act
         $validator = Validator::make($data, $request->rules());
 
+        // Assert
         $this->assertFalse($validator->fails());
     }
 
     /** @test */
     public function フィルタ条件が空や未指定でも受け付ける(): void
     {
+        // Arrange
         $request = new ExportContactRequest;
+        $data = [];
 
-        $validator = Validator::make([], $request->rules());
+        // Act
+        $validator = Validator::make($data, $request->rules());
 
+        // Assert
         $this->assertFalse($validator->fails());
     }
 
     /** @test */
     public function 不正な性別値を拒否する(): void
     {
+        // Arrange
         $request = new ExportContactRequest;
+        $invalidGenders = [-1, 4, 99, 'abc'];
 
-        foreach ([-1, 4, 99, 'abc'] as $invalidGender) {
+        // Act & Assert
+        foreach ($invalidGenders as $invalidGender) {
             $validator = Validator::make(['gender' => $invalidGender], $request->rules());
 
             $this->assertTrue($validator->fails(), "gender [{$invalidGender}] が拒否されませんでした。");
@@ -56,11 +65,14 @@ class ExportContactRequestTest extends TestCase
     /** @test */
     public function 存在しないカテゴリ_i_dを拒否する(): void
     {
+        // Arrange
         $request = new ExportContactRequest;
         $nonExistentCategoryId = (Category::max('id') ?? 0) + 999;
 
+        // Act
         $validator = Validator::make(['category_id' => $nonExistentCategoryId], $request->rules());
 
+        // Assert
         $this->assertTrue($validator->fails());
         $this->assertArrayHasKey('category_id', $validator->errors()->toArray());
     }
@@ -68,13 +80,16 @@ class ExportContactRequestTest extends TestCase
     /** @test */
     public function 不正な日付や長すぎるキーワードを拒否する(): void
     {
+        // Arrange
         $request = new ExportContactRequest;
 
+        // Act
         $invalidDateValidator = Validator::make(['date' => 'not-a-date'], $request->rules());
+        $longKeywordValidator = Validator::make(['keyword' => str_repeat('あ', 256)], $request->rules());
+
+        // Assert
         $this->assertTrue($invalidDateValidator->fails());
         $this->assertArrayHasKey('date', $invalidDateValidator->errors()->toArray());
-
-        $longKeywordValidator = Validator::make(['keyword' => str_repeat('あ', 256)], $request->rules());
         $this->assertTrue($longKeywordValidator->fails());
         $this->assertArrayHasKey('keyword', $longKeywordValidator->errors()->toArray());
     }

@@ -15,6 +15,7 @@ class ModelTest extends TestCase
     /** @test */
     public function ひとつのカテゴリから紐づく複数のお問い合わせをhas_manyで取得できる(): void
     {
+        // Arrange
         $category = Category::create([
             'content' => '商品のお届けについて',
         ]);
@@ -43,8 +44,10 @@ class ModelTest extends TestCase
             'detail' => '2件目のお問い合わせ内容です。',
         ]);
 
+        // Act
         $contacts = $category->contacts;
 
+        // Assert
         $this->assertCount(2, $contacts);
         $this->assertTrue($contacts->contains('id', $contact1->id));
         $this->assertTrue($contacts->contains('id', $contact2->id));
@@ -53,6 +56,7 @@ class ModelTest extends TestCase
     /** @test */
     public function ひとつのお問い合わせが特定のカテゴリに属し複数のタグと同期できる(): void
     {
+        // Arrange
         $category = Category::create([
             'content' => '商品のお届けについて',
         ]);
@@ -72,20 +76,22 @@ class ModelTest extends TestCase
             'detail' => 'お問い合わせ内容のテストです。',
         ]);
 
-        $this->assertTrue($contact->category->is($category));
-
+        // Act
         $contact->tags()->sync([$tag1->id, $tag2->id]);
         $contact->refresh();
 
+        // Assert
+        $this->assertTrue($contact->category->is($category));
         $this->assertCount(2, $contact->tags);
         $this->assertTrue($contact->tags->contains('id', $tag1->id));
         $this->assertTrue($contact->tags->contains('id', $tag2->id));
-
+        $this->assertFalse($contact->tags->contains('id', $tag3->id));
     }
 
     /** @test */
     public function 中間テーブルを介してひとつのタグが複数のお問い合わせに紐づいている(): void
     {
+        // Arrange
         $category = Category::create([
             'content' => '商品のお届けについて',
         ]);
@@ -132,8 +138,10 @@ class ModelTest extends TestCase
         $contact2->tags()->attach($targetTag->id);
         $unrelatedContact->tags()->attach($otherTag->id);
 
+        // Act
         $contacts = $targetTag->contacts;
 
+        // Assert
         $this->assertCount(2, $contacts);
         $this->assertTrue($contacts->contains('id', $contact1->id));
         $this->assertTrue($contacts->contains('id', $contact2->id));

@@ -15,6 +15,8 @@ class ExportContactTest extends TestCase
     /** @test */
     public function 未ログインユーザーは_cs_vエクスポートできずログイン画面へリダイレクトされる(): void
     {
+        // Arrange
+
         // Act
         $response = $this->get('/contacts/export');
 
@@ -59,6 +61,7 @@ class ExportContactTest extends TestCase
         $newer->created_at = '2026-01-15 12:30:00';
         $newer->updated_at = '2026-01-15 12:30:00';
         $newer->save();
+
         // Act
         $response = $this->actingAs($admin)->get('/contacts/export');
 
@@ -104,6 +107,5 @@ class ExportContactTest extends TestCase
         $this->assertSame((string) $older->id, $row2[0]);
         $this->assertSame('山田 太郎', $row2[1]);
         $this->assertSame('男性', $row2[2]);
-
     }
 }
