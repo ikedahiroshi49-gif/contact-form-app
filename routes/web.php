@@ -13,13 +13,9 @@ Route::controller(ContactController::class)->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-
-    Route::resource('/admin', AdminController::class)
-        ->names('admin')
-        ->only(['index', 'destroy']);
-
-    Route::get('/admin/contacts/{contact}', [AdminController::class, 'show'])
-        ->name('admin.show');
+    Route::get('/admin', [AdminController::class, 'index'])->name('admin.index');
+    Route::get('/admin/contacts/{contact}', [AdminController::class, 'show'])->name('admin.show');
+    Route::delete('/admin/contacts/{contact}', [AdminController::class, 'destroy'])->name('admin.destroy');
 
     Route::resource('/admin/tags', TagController::class)
         ->names('admin.tags')
