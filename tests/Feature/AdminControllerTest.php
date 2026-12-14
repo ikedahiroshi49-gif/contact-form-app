@@ -84,7 +84,7 @@ class AdminControllerTest extends TestCase
         ]);
 
         // Act
-        $response = $this->actingAs($user)->get('/admin?' . $query);
+        $response = $this->actingAs($user)->get('/admin?'.$query);
 
         // Assert
         $response->assertStatus(200);
@@ -115,7 +115,6 @@ class AdminControllerTest extends TestCase
     }
 
     /** @test */
-
     public function お問い合わせ詳細が表示される(): void
     {
         // Arrange
@@ -126,8 +125,7 @@ class AdminControllerTest extends TestCase
             'category_id' => $category?->id,
         ]);
 
-
-        //Act
+        // Act
         $response = $this->actingAs($user)->get(route('admin.show', $contact));
 
         // Assert
@@ -137,10 +135,9 @@ class AdminControllerTest extends TestCase
     }
 
     /** @test */
-
     public function お問い合わせ削除できる(): void
     {
-        //Arrange
+        // Arrange
         $user = User::factory()->create();
         $this->seed(CategorySeeder::class);
         $category = Category::query()->first();
@@ -148,13 +145,11 @@ class AdminControllerTest extends TestCase
             'category_id' => $category?->id,
         ]);
 
-        //Act
+        // Act
         $response = $this->actingAs($user)->delete(route('admin.destroy', $contact));
 
-        //Assert
+        // Assert
         $response->assertRedirect('/admin');
         $this->assertDatabaseMissing('contacts', ['id' => $contact->id]);
     }
-
-
 }
