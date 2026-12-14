@@ -13,7 +13,7 @@ class ModelTest extends TestCase
     use RefreshDatabase;
 
     /** @test */
-    public function ひとつのカテゴリから紐づく複数のお問い合わせをhasManyで取得できる(): void
+    public function ひとつのカテゴリから紐づく複数のお問い合わせをhas_manyで取得できる(): void
     {
         $category = Category::create([
             'content' => '商品のお届けについて',
@@ -74,7 +74,6 @@ class ModelTest extends TestCase
 
         $this->assertTrue($contact->category->is($category));
 
-
         $contact->tags()->sync([$tag1->id, $tag2->id]);
         $contact->refresh();
 
@@ -83,6 +82,7 @@ class ModelTest extends TestCase
         $this->assertTrue($contact->tags->contains('id', $tag2->id));
 
     }
+
     /** @test */
     public function 中間テーブルを介してひとつのタグが複数のお問い合わせに紐づいている(): void
     {
@@ -127,7 +127,6 @@ class ModelTest extends TestCase
             'building' => null,
             'detail' => '別タグのみ紐づくお問い合わせです。',
         ]);
-
 
         $contact1->tags()->attach($targetTag->id);
         $contact2->tags()->attach($targetTag->id);

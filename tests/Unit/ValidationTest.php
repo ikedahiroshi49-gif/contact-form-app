@@ -23,7 +23,7 @@ class ValidationTest extends TestCase
             'content' => 'テストカテゴリ',
         ]);
 
-        $request = new AdminRequest();
+        $request = new AdminRequest;
         $data = [
             'keyword' => '山田',
             'gender' => 1,
@@ -39,7 +39,7 @@ class ValidationTest extends TestCase
     /** @test */
     public function 不正な性別値はバリデーションエラーになる(): void
     {
-        $request = new AdminRequest();
+        $request = new AdminRequest;
         $data = [
             'gender' => 999,
         ];
@@ -60,7 +60,7 @@ class ValidationTest extends TestCase
             'name' => 'テスト',
         ]);
 
-        $request = new ContactRequest();
+        $request = new ContactRequest;
         $data = [
             'last_name' => 'テスト',
             'first_name' => '太郎',
@@ -82,7 +82,7 @@ class ValidationTest extends TestCase
     /** @test */
     public function 不正な電話番号形式は拒否される(): void
     {
-        $request = new ContactRequest();
+        $request = new ContactRequest;
 
         foreach (['090-1234-5678', '090123456', '090123456789', '０９０１２３４５６７８'] as $invalidTel) {
             $validator = Validator::make(['tel' => $invalidTel], $request->rules());
@@ -91,10 +91,11 @@ class ValidationTest extends TestCase
             $this->assertArrayHasKey('tel', $validator->errors()->toArray());
         }
     }
+
     /** @test */
     public function 有効なタグ名を受け付ける(): void
     {
-        $request = new TagRequest(); // 実際のタグ用フォームリクエストクラス名に合わせて調整
+        $request = new TagRequest; // 実際のタグ用フォームリクエストクラス名に合わせて調整
         $data = [
             'name' => str_repeat('あ', 50), // 50文字ちょうど（上限）
         ];
@@ -107,7 +108,7 @@ class ValidationTest extends TestCase
     /** @test */
     public function タグ名が未入力の場合は拒否される(): void
     {
-        $request = new TagRequest();
+        $request = new TagRequest;
         $data = [
             'name' => '',
         ];
@@ -121,7 +122,7 @@ class ValidationTest extends TestCase
     /** @test */
     public function タグ名が51文字以上の場合は拒否される(): void
     {
-        $request = new TagRequest();
+        $request = new TagRequest;
         $data = [
             'name' => str_repeat('あ', 51), // 51文字（上限超過）
         ];
@@ -139,7 +140,7 @@ class ValidationTest extends TestCase
             'name' => '既存タグ',
         ]);
 
-        $request = new TagRequest();
+        $request = new TagRequest;
         $data = [
             'name' => '既存タグ',
         ];
@@ -149,6 +150,7 @@ class ValidationTest extends TestCase
         $this->assertTrue($validator->fails());
         $this->assertArrayHasKey('name', $validator->errors()->toArray());
     }
+
     /** @test */
     public function タグ更新時に自身の名前維持は可能で他タグとの重複は拒否される(): void
     {

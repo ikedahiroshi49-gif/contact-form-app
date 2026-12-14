@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\Tag;
 use App\Models\Contact;
+use App\Models\Tag;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\TagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,13 +69,13 @@ class ContactControllerTest extends TestCase
             'address' => 'test県',
             'building' => 'testアパート',
             'detail' => 'テスト',
-            'tag_ids' => [$tag->id]
+            'tag_ids' => [$tag->id],
         ];
 
-        //Act
+        // Act
         $response = $this->post(route('contact.confirm'), $payload);
 
-        //Assert
+        // Assert
         $response->assertStatus(200);
         $response->assertSee([
             'テスト',
@@ -90,6 +90,7 @@ class ContactControllerTest extends TestCase
             $tag->name,
         ]);
     }
+
     /** @test */
     public function お問い合わせフォーム確認時にバリデーションになる(): void
     {
@@ -211,7 +212,4 @@ class ContactControllerTest extends TestCase
         $this->assertDatabaseCount('contacts', 0);
         $this->assertDatabaseCount('contact_tag', 0);
     }
-
-
-
 }

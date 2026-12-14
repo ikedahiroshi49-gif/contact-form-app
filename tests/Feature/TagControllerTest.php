@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,7 +39,7 @@ class TagControllerTest extends TestCase
         // Assert
         $response->assertRedirect('/admin');
         $this->assertDatabaseHas('tags', [
-            'name' => 'テストタグ'
+            'name' => 'テストタグ',
         ]);
     }
 
@@ -58,7 +58,7 @@ class TagControllerTest extends TestCase
         // Assert
         $response->assertRedirect('/admin');
         $this->assertDatabaseHas('tags', [
-            'name' => 'テストタグ'
+            'name' => 'テストタグ',
         ]);
     }
 
