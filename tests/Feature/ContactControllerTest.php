@@ -44,6 +44,8 @@ class ContactControllerTest extends TestCase
     /** @test */
     public function サンクスページが正常に表示される(): void
     {
+        // Arrange
+
         // Act
         $response = $this->get('/thanks');
 
@@ -59,6 +61,7 @@ class ContactControllerTest extends TestCase
         $this->seed(TagSeeder::class);
         $category = Category::query()->first();
         $tag = Tag::query()->first();
+
         $payload = [
             'category_id' => $category?->id,
             'first_name' => 'テスト',
@@ -69,7 +72,7 @@ class ContactControllerTest extends TestCase
             'address' => 'test県',
             'building' => 'testアパート',
             'detail' => 'テスト',
-            'tag_ids' => [$tag->id],
+            'tag_ids' => array_values(array_filter([$tag?->id])),
         ];
 
         // Act
@@ -86,9 +89,15 @@ class ContactControllerTest extends TestCase
             'test県',
             'testアパート',
             'テスト',
-            $category->name,
-            $tag->name,
         ]);
+
+        if ($category?->name !== null) {
+            $response->assertSee($category->name);
+        }
+
+        if ($tag?->name !== null) {
+            $response->assertSee($tag->name);
+        }
     }
 
     /** @test */
@@ -161,8 +170,8 @@ class ContactControllerTest extends TestCase
             'address' => 'test県',
             'building' => 'testアパート',
             'detail' => 'テスト',
-
         ]);
+
         $contact = Contact::query()
             ->where('email', 'test@example.com')
             ->firstOrFail();

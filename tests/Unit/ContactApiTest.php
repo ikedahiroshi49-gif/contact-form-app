@@ -17,6 +17,7 @@ class ContactApiTest extends TestCase
     /** @test */
     public function 有効な検索フィルタとper_pageを受け付ける(): void
     {
+        // Arrange
         $category = Category::create(['content' => '配送について']);
 
         $request = new IndexContactRequest;
@@ -29,14 +30,17 @@ class ContactApiTest extends TestCase
             'per_page' => 20,
         ];
 
+        // Act
         $validator = Validator::make($data, $request->rules(), $request->messages());
 
+        // Assert
         $this->assertFalse($validator->fails());
     }
 
     /** @test */
     public function 不正な検索フィルタとper_pageを拒否する(): void
     {
+        // Arrange
         $request = new IndexContactRequest;
         $data = [
             'keyword' => str_repeat('あ', 256),
@@ -47,8 +51,10 @@ class ContactApiTest extends TestCase
             'per_page' => 101,
         ];
 
+        // Act
         $validator = Validator::make($data, $request->rules(), $request->messages());
 
+        // Assert
         $this->assertTrue($validator->fails());
         $this->assertTrue($validator->errors()->has('keyword'));
         $this->assertTrue($validator->errors()->has('gender'));
@@ -61,9 +67,12 @@ class ContactApiTest extends TestCase
     /** @test */
     public function genderが1_2_3以外の値を拒否する(): void
     {
+        // Arrange
         $request = new IndexContactRequest;
+        $invalidGenders = [0, 4, 99, 'abc'];
 
-        foreach ([0, 4, 99, 'abc'] as $invalidGender) {
+        // Act & Assert
+        foreach ($invalidGenders as $invalidGender) {
             $validator = Validator::make(
                 ['gender' => $invalidGender],
                 $request->rules(),
@@ -78,10 +87,14 @@ class ContactApiTest extends TestCase
     /** @test */
     public function per_pageの境界値と範囲外を検証する(): void
     {
+        // Arrange
         $request = new IndexContactRequest;
+        $validPerPages = [1, 100];
+        $invalidPerPages = [0, -1, 101];
 
+        // Act & Assert
         // 境界値（1 と 100）は有効
-        foreach ([1, 100] as $validPerPage) {
+        foreach ($validPerPages as $validPerPage) {
             $validValidator = Validator::make(
                 ['per_page' => $validPerPage],
                 $request->rules(),
@@ -91,7 +104,7 @@ class ContactApiTest extends TestCase
         }
 
         // 範囲外（0 や 101）は拒否
-        foreach ([0, -1, 101] as $invalidPerPage) {
+        foreach ($invalidPerPages as $invalidPerPage) {
             $invalidValidator = Validator::make(
                 ['per_page' => $invalidPerPage],
                 $request->rules(),
@@ -105,6 +118,7 @@ class ContactApiTest extends TestCase
     /** @test */
     public function 全ての必須項目とタグ入力を受け付ける(): void
     {
+        // Arrange
         $category = Category::create(['content' => '配送について']);
         $tag1 = Tag::create(['name' => '緊急']);
         $tag2 = Tag::create(['name' => '再送希望']);
@@ -123,14 +137,17 @@ class ContactApiTest extends TestCase
             'tag_ids' => [$tag1->id, $tag2->id],
         ];
 
+        // Act
         $validator = Validator::make($data, $request->rules(), $request->messages());
 
+        // Assert
         $this->assertFalse($validator->fails());
     }
 
     /** @test */
     public function 必須項目が空または不正な値を拒否する(): void
     {
+        // Arrange
         $request = new StoreContactRequest;
         $data = [
             'first_name' => '',
@@ -144,8 +161,10 @@ class ContactApiTest extends TestCase
             'tag_ids' => [999999],
         ];
 
+        // Act
         $validator = Validator::make($data, $request->rules(), $request->messages());
 
+        // Assert
         $this->assertTrue($validator->fails());
         $this->assertTrue($validator->errors()->has('first_name'));
         $this->assertTrue($validator->errors()->has('last_name'));
@@ -161,6 +180,7 @@ class ContactApiTest extends TestCase
     /** @test */
     public function detailが120文字を超えると拒否し120文字以内は受け付ける(): void
     {
+        // Arrange
         $category = Category::create(['content' => '配送について']);
         $request = new StoreContactRequest;
 
@@ -174,13 +194,13 @@ class ContactApiTest extends TestCase
             'category_id' => $category->id,
         ];
 
+        // Act
         // 120文字：OK
         $validValidator = Validator::make(
             $baseData + ['detail' => str_repeat('あ', 120)],
             $request->rules(),
             $request->messages()
         );
-        $this->assertFalse($validValidator->fails());
 
         // 121文字：NG
         $invalidValidator = Validator::make(
@@ -188,6 +208,9 @@ class ContactApiTest extends TestCase
             $request->rules(),
             $request->messages()
         );
+
+        // Assert
+        $this->assertFalse($validValidator->fails());
         $this->assertTrue($invalidValidator->fails());
         $this->assertTrue($invalidValidator->errors()->has('detail'));
     }
@@ -195,6 +218,7 @@ class ContactApiTest extends TestCase
     /** @test */
     public function tag_idsが配列でない場合や存在しない_i_dを含む場合を拒否する(): void
     {
+        // Arrange
         $category = Category::create(['content' => '配送について']);
         $request = new StoreContactRequest;
 
@@ -209,14 +233,13 @@ class ContactApiTest extends TestCase
             'detail' => 'お問い合わせ内容です。',
         ];
 
+        // Act
         // tag_ids が配列ではない
         $notArrayValidator = Validator::make(
             $baseData + ['tag_ids' => 'not-an-array'],
             $request->rules(),
             $request->messages()
         );
-        $this->assertTrue($notArrayValidator->fails());
-        $this->assertTrue($notArrayValidator->errors()->has('tag_ids'));
 
         // tag_ids の要素が存在しない ID
         $invalidIdValidator = Validator::make(
@@ -224,6 +247,10 @@ class ContactApiTest extends TestCase
             $request->rules(),
             $request->messages()
         );
+
+        // Assert
+        $this->assertTrue($notArrayValidator->fails());
+        $this->assertTrue($notArrayValidator->errors()->has('tag_ids'));
         $this->assertTrue($invalidIdValidator->fails());
         $this->assertTrue($invalidIdValidator->errors()->has('tag_ids.0'));
     }
