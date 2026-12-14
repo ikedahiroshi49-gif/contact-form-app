@@ -11,15 +11,19 @@ class TagControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function actingAsUser(): self
+    {
+        return $this->actingAs(User::factory()->create());
+    }
+
     /** @test */
     public function 認証ユーザーはタグ編集画面を表示できる(): void
     {
         // Arrange
-        $user = User::factory()->create();
         $tag = Tag::factory()->create();
 
         // Act
-        $response = $this->actingAs($user)->get(route('admin.tags.edit', $tag));
+        $response = $this->actingAsUser()->get(route('admin.tags.edit', $tag));
 
         // Assert
         $response->assertStatus(200);
@@ -29,36 +33,31 @@ class TagControllerTest extends TestCase
     public function 認証ユーザーはタグを作成できる(): void
     {
         // Arrange
-        $user = User::factory()->create();
+        $payload = ['name' => 'テストタグ'];
 
         // Act
-        $response = $this->actingAs($user)->post(route('admin.tags.store'), [
-            'name' => 'テストタグ',
-        ]);
+        $response = $this->actingAsUser()->post(route('admin.tags.store'), $payload);
 
         // Assert
         $response->assertRedirect('/admin');
-        $this->assertDatabaseHas('tags', [
-            'name' => 'テストタグ',
-        ]);
+        $this->assertDatabaseHas('tags', $payload);
     }
 
     /** @test */
     public function 認証ユーザーはタグを更新できる(): void
     {
         // Arrange
-        $user = User::factory()->create();
-        $tag = Tag::factory()->create();
+        $tag = Tag::factory()->create(['name' => '更新前タグ']);
+        $payload = ['name' => '更新後タグ'];
 
         // Act
-        $response = $this->actingAs($user)->put(route('admin.tags.update', $tag), [
-            'name' => 'テストタグ',
-        ]);
+        $response = $this->actingAsUser()->put(route('admin.tags.update', $tag), $payload);
 
         // Assert
         $response->assertRedirect('/admin');
         $this->assertDatabaseHas('tags', [
-            'name' => 'テストタグ',
+            'id' => $tag->id,
+            'name' => '更新後タグ',
         ]);
     }
 
@@ -66,11 +65,10 @@ class TagControllerTest extends TestCase
     public function 認証ユーザーはタグを削除できる(): void
     {
         // Arrange
-        $user = User::factory()->create();
         $tag = Tag::factory()->create();
 
         // Act
-        $response = $this->actingAs($user)->delete(route('admin.tags.destroy', $tag));
+        $response = $this->actingAsUser()->delete(route('admin.tags.destroy', $tag));
 
         // Assert
         $response->assertRedirect('/admin');

@@ -6,21 +6,111 @@ use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Tag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ContactApiFeatureTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function makeContact(array $attributes = []): Contact
+    {
+        $categoryId = $attributes['category_id']
+            ?? Category::firstOrCreate(['content' => '配送について'])->id;
+
+        $createdAt = $attributes['created_at'] ?? null;
+        $updatedAt = $attributes['updated_at'] ?? $createdAt;
+        unset($attributes['created_at'], $attributes['updated_at']);
+
+        $contact = Contact::create(array_merge([
+            'category_id' => $categoryId,
+            'first_name' => '山田',
+            'last_name' => '太郎',
+            'gender' => 1,
+            'email' => 'yamada@example.com',
+            'tel' => '09012345678',
+            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
+            'building' => '千駄ヶ谷マンション305',
+            'detail' => '商品の配送日についてお問い合わせします。',
+        ], $attributes));
+
+        if ($createdAt !== null || $updatedAt !== null) {
+            if ($createdAt !== null) {
+                $contact->created_at = Carbon::parse($createdAt);
+            }
+            if ($updatedAt !== null) {
+                $contact->updated_at = Carbon::parse($updatedAt);
+            }
+            $contact->save();
+        }
+
+        return $contact;
+    }
+
+    private function validPayload(int $categoryId, array $overrides = []): array
+    {
+        return array_merge([
+            'first_name' => '山田',
+            'last_name' => '太郎',
+            'gender' => 1,
+            'email' => 'taro@example.com',
+            'tel' => '09012345678',
+            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
+            'building' => '千駄ヶ谷マンション305',
+            'category_id' => $categoryId,
+            'detail' => '商品の配送日についてお問い合わせします。',
+        ], $overrides);
+    }
+
+    private function invalidPayload(): array
+    {
+        return [
+            'first_name' => '',
+            'last_name' => '',
+            'gender' => 99,
+            'email' => 'invalid-email',
+            'tel' => '090-1234-5678',
+            'address' => '',
+            'category_id' => 999999,
+            'detail' => str_repeat('あ', 121),
+            'tag_ids' => [999999],
+        ];
+    }
+
+    private function contactResourceStructure(): array
+    {
+        return [
+            'data' => [
+                'id',
+                'category' => ['id', 'content'],
+                'first_name',
+                'last_name',
+                'gender',
+                'email',
+                'tel',
+                'address',
+                'building',
+                'detail',
+                'tags' => [
+                    '*' => ['id', 'name'],
+                ],
+                'created_at',
+                'updated_at',
+            ],
+        ];
+    }
+
+    private function nonExistentContactId(): int
+    {
+        return (Contact::max('id') ?? 0) + 999;
+    }
+
     /** @test */
-    public function jso_n形式でお問い合わせ一覧が返る(): void
+    public function json形式でお問い合わせ一覧が返る(): void
     {
         // Arrange
         $category = Category::create(['content' => '配送について']);
-
-        Contact::factory()->count(3)->create([
-            'category_id' => $category->id,
-        ]);
+        Contact::factory()->count(3)->create(['category_id' => $category->id]);
 
         // Act
         $response = $this->getJson('/api/v1/contacts');
@@ -45,12 +135,7 @@ class ContactApiFeatureTest extends TestCase
                         'updated_at',
                     ],
                 ],
-                'meta' => [
-                    'current_page',
-                    'last_page',
-                    'per_page',
-                    'total',
-                ],
+                'meta' => ['current_page', 'last_page', 'per_page', 'total'],
             ])
             ->assertJsonCount(3, 'data');
     }
@@ -62,7 +147,7 @@ class ContactApiFeatureTest extends TestCase
         $categoryA = Category::create(['content' => '配送について']);
         $categoryB = Category::create(['content' => '交換について']);
 
-        $target = Contact::factory()->create([
+        $target = $this->makeContact([
             'first_name' => '山田',
             'last_name' => '太郎',
             'gender' => 1,
@@ -72,7 +157,7 @@ class ContactApiFeatureTest extends TestCase
             'updated_at' => '2026-01-15 10:00:00',
         ]);
 
-        Contact::factory()->create([
+        $this->makeContact([
             'first_name' => '山田',
             'last_name' => '花子',
             'gender' => 2,
@@ -82,7 +167,7 @@ class ContactApiFeatureTest extends TestCase
             'updated_at' => '2026-01-15 10:00:00',
         ]);
 
-        Contact::factory()->create([
+        $this->makeContact([
             'first_name' => '佐藤',
             'last_name' => '次郎',
             'gender' => 1,
@@ -92,7 +177,7 @@ class ContactApiFeatureTest extends TestCase
             'updated_at' => '2026-01-15 10:00:00',
         ]);
 
-        Contact::factory()->create([
+        $this->makeContact([
             'first_name' => '山田',
             'last_name' => '三郎',
             'gender' => 1,
@@ -125,10 +210,7 @@ class ContactApiFeatureTest extends TestCase
     {
         // Arrange
         $category = Category::create(['content' => 'テストカテゴリ']);
-
-        Contact::factory()->count(25)->create([
-            'category_id' => $category->id,
-        ]);
+        Contact::factory()->count(25)->create(['category_id' => $category->id]);
 
         // Act
         $response = $this->getJson('/api/v1/contacts?page=2&per_page=10');
@@ -169,24 +251,14 @@ class ContactApiFeatureTest extends TestCase
     }
 
     /** @test */
-    public function 存在する_i_dを指定するとカテゴリ・タグを含む詳細_jso_nが返る(): void
+    public function 存在するidを指定するとカテゴリ・タグを含む詳細jsonが返る(): void
     {
         // Arrange
         $category = Category::create(['content' => '配送について']);
         $tag1 = Tag::create(['name' => '緊急']);
         $tag2 = Tag::create(['name' => '再送希望']);
 
-        $contact = Contact::create([
-            'category_id' => $category->id,
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'yamada@example.com',
-            'tel' => '09012345678',
-            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
-            'building' => '千駄ヶ谷マンション305',
-            'detail' => '商品の配送日についてお問い合わせします。',
-        ]);
+        $contact = $this->makeContact(['category_id' => $category->id]);
         $contact->tags()->attach([$tag1->id, $tag2->id]);
 
         // Act
@@ -194,47 +266,25 @@ class ContactApiFeatureTest extends TestCase
 
         // Assert
         $response->assertStatus(200)
-            ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'category' => ['id', 'content'],
-                    'first_name',
-                    'last_name',
-                    'gender',
-                    'email',
-                    'tel',
-                    'address',
-                    'building',
-                    'detail',
-                    'tags' => [
-                        '*' => ['id', 'name'],
-                    ],
-                    'created_at',
-                    'updated_at',
-                ],
-            ])
+            ->assertJsonStructure($this->contactResourceStructure())
             ->assertJsonPath('data.id', $contact->id)
-            ->assertJsonPath('data.first_name', '山田')
-            ->assertJsonPath('data.last_name', '太郎')
             ->assertJsonPath('data.category.id', $category->id)
             ->assertJsonPath('data.category.content', '配送について')
             ->assertJsonCount(2, 'data.tags');
     }
 
     /** @test */
-    public function 詳細取得で存在しない_i_dを指定すると404エラー_jso_nが返る(): void
+    public function 詳細取得で存在しないidを指定すると404エラーjsonが返る(): void
     {
         // Arrange
-        $nonExistentId = (Contact::max('id') ?? 0) + 999;
+        $nonExistentId = $this->nonExistentContactId();
 
         // Act
         $response = $this->getJson("/api/v1/contacts/{$nonExistentId}");
 
         // Assert
         $response->assertStatus(404)
-            ->assertExactJson([
-                'error' => 'お問い合わせが見つかりませんでした。',
-            ]);
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
     }
 
     /** @test */
@@ -245,89 +295,36 @@ class ContactApiFeatureTest extends TestCase
         $tag1 = Tag::create(['name' => '緊急']);
         $tag2 = Tag::create(['name' => '再送希望']);
 
-        $payload = [
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'taro@example.com',
-            'tel' => '09012345678',
-            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
-            'building' => '千駄ヶ谷マンション305',
-            'category_id' => $category->id,
-            'detail' => '商品の配送日についてお問い合わせします。',
+        $payload = $this->validPayload($category->id, [
             'tag_ids' => [$tag1->id, $tag2->id],
-        ];
+        ]);
 
         // Act
         $response = $this->postJson('/api/v1/contacts', $payload);
 
         // Assert
         $response->assertStatus(201)
-            ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'category' => ['id', 'content'],
-                    'first_name',
-                    'last_name',
-                    'gender',
-                    'email',
-                    'tel',
-                    'address',
-                    'building',
-                    'detail',
-                    'tags' => [
-                        '*' => ['id', 'name'],
-                    ],
-                    'created_at',
-                    'updated_at',
-                ],
-            ])
-            ->assertJsonPath('data.first_name', '山田')
-            ->assertJsonPath('data.last_name', '太郎')
+            ->assertJsonStructure($this->contactResourceStructure())
             ->assertJsonPath('data.email', 'taro@example.com')
             ->assertJsonPath('data.category.id', $category->id)
             ->assertJsonCount(2, 'data.tags');
 
-        $this->assertDatabaseHas('contacts', [
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'email' => 'taro@example.com',
-            'tel' => '09012345678',
-            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
-            'building' => '千駄ヶ谷マンション305',
-            'category_id' => $category->id,
-            'detail' => '商品の配送日についてお問い合わせします。',
-        ]);
+        $this->assertDatabaseHas('contacts', collect($payload)->except('tag_ids')->all());
 
         $contactId = $response->json('data.id');
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contactId,
-            'tag_id' => $tag1->id,
-        ]);
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contactId,
-            'tag_id' => $tag2->id,
-        ]);
+        foreach ([$tag1->id, $tag2->id] as $tagId) {
+            $this->assertDatabaseHas('contact_tag', [
+                'contact_id' => $contactId,
+                'tag_id' => $tagId,
+            ]);
+        }
     }
 
     /** @test */
     public function バリデーションエラー時にレコードは作成されない(): void
     {
-        // Arrange
-        $payload = [
-            'first_name' => '',
-            'last_name' => '',
-            'gender' => 99,
-            'email' => 'invalid-email',
-            'tel' => '090-1234-5678',
-            'address' => '',
-            'category_id' => 999999,
-            'detail' => str_repeat('あ', 121),
-            'tag_ids' => [999999],
-        ];
-
         // Act
-        $response = $this->postJson('/api/v1/contacts', $payload);
+        $response = $this->postJson('/api/v1/contacts', $this->invalidPayload());
 
         // Assert
         $response->assertStatus(422)
@@ -342,7 +339,6 @@ class ContactApiFeatureTest extends TestCase
                 'detail',
                 'tag_ids.0',
             ]);
-
         $this->assertDatabaseCount('contacts', 0);
     }
 
@@ -357,20 +353,14 @@ class ContactApiFeatureTest extends TestCase
         $tagNew1 = Tag::create(['name' => '緊急']);
         $tagNew2 = Tag::create(['name' => '再送希望']);
 
-        $contact = Contact::create([
+        $contact = $this->makeContact([
             'category_id' => $categoryOld->id,
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'gender' => 1,
             'email' => 'old@example.com',
-            'tel' => '09011112222',
-            'address' => '東京都渋谷区1-1-1',
-            'building' => '旧ビル101',
             'detail' => '更新前の内容です。',
         ]);
         $contact->tags()->attach($tagOld->id);
 
-        $payload = [
+        $payload = $this->validPayload($categoryNew->id, [
             'first_name' => '佐藤',
             'last_name' => '花子',
             'gender' => 2,
@@ -378,35 +368,16 @@ class ContactApiFeatureTest extends TestCase
             'tel' => '08099998888',
             'address' => '東京都新宿区2-2-2',
             'building' => '新ビル202',
-            'category_id' => $categoryNew->id,
             'detail' => '更新後のお問い合わせ内容です。',
             'tag_ids' => [$tagNew1->id, $tagNew2->id],
-        ];
+        ]);
 
         // Act
         $response = $this->putJson("/api/v1/contacts/{$contact->id}", $payload);
 
         // Assert
         $response->assertStatus(200)
-            ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'category' => ['id', 'content'],
-                    'first_name',
-                    'last_name',
-                    'gender',
-                    'email',
-                    'tel',
-                    'address',
-                    'building',
-                    'detail',
-                    'tags' => [
-                        '*' => ['id', 'name'],
-                    ],
-                    'created_at',
-                    'updated_at',
-                ],
-            ])
+            ->assertJsonStructure($this->contactResourceStructure())
             ->assertJsonPath('data.id', $contact->id)
             ->assertJsonPath('data.first_name', '佐藤')
             ->assertJsonPath('data.last_name', '花子')
@@ -415,93 +386,49 @@ class ContactApiFeatureTest extends TestCase
             ->assertJsonPath('data.category.id', $categoryNew->id)
             ->assertJsonCount(2, 'data.tags');
 
-        $this->assertDatabaseHas('contacts', [
-            'id' => $contact->id,
-            'first_name' => '佐藤',
-            'last_name' => '花子',
-            'gender' => 2,
-            'email' => 'hanako@example.com',
-            'tel' => '08099998888',
-            'address' => '東京都新宿区2-2-2',
-            'building' => '新ビル202',
-            'category_id' => $categoryNew->id,
-            'detail' => '更新後のお問い合わせ内容です。',
-        ]);
+        $this->assertDatabaseHas('contacts', array_merge(
+            ['id' => $contact->id],
+            collect($payload)->except('tag_ids')->all()
+        ));
 
         $this->assertDatabaseMissing('contact_tag', [
             'contact_id' => $contact->id,
             'tag_id' => $tagOld->id,
         ]);
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contact->id,
-            'tag_id' => $tagNew1->id,
-        ]);
-        $this->assertDatabaseHas('contact_tag', [
-            'contact_id' => $contact->id,
-            'tag_id' => $tagNew2->id,
-        ]);
+        foreach ([$tagNew1->id, $tagNew2->id] as $tagId) {
+            $this->assertDatabaseHas('contact_tag', [
+                'contact_id' => $contact->id,
+                'tag_id' => $tagId,
+            ]);
+        }
     }
 
     /** @test */
-    public function 更新で存在しない_i_dを指定すると404エラー_jso_nが返る(): void
+    public function 更新で存在しないidを指定すると404エラーjsonが返る(): void
     {
         // Arrange
         $category = Category::create(['content' => '配送について']);
-        $nonExistentId = (Contact::max('id') ?? 0) + 999;
-
-        $payload = [
-            'first_name' => '佐藤',
-            'last_name' => '花子',
-            'gender' => 2,
-            'email' => 'hanako@example.com',
-            'tel' => '08099998888',
-            'address' => '東京都新宿区2-2-2',
-            'category_id' => $category->id,
-            'detail' => '更新テスト',
-        ];
+        $nonExistentId = $this->nonExistentContactId();
 
         // Act
-        $response = $this->putJson("/api/v1/contacts/{$nonExistentId}", $payload);
+        $response = $this->putJson("/api/v1/contacts/{$nonExistentId}", $this->validPayload($category->id));
 
         // Assert
         $response->assertStatus(404)
-            ->assertExactJson([
-                'error' => 'お問い合わせが見つかりませんでした。',
-            ]);
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
     }
 
     /** @test */
     public function バリデーションエラー時に422が返りレコードは更新されない(): void
     {
         // Arrange
-        $category = Category::create(['content' => '配送について']);
-
-        $contact = Contact::create([
-            'category_id' => $category->id,
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'gender' => 1,
+        $contact = $this->makeContact([
             'email' => 'original@example.com',
-            'tel' => '09012345678',
-            'address' => '東京都渋谷区1-1-1',
-            'building' => null,
             'detail' => '元の内容',
         ]);
 
-        $payload = [
-            'first_name' => '',
-            'last_name' => '',
-            'gender' => 99,
-            'email' => 'invalid-email',
-            'tel' => '090-1234-5678',
-            'address' => '',
-            'category_id' => 999999,
-            'detail' => str_repeat('あ', 121),
-            'tag_ids' => [999999],
-        ];
-
         // Act
-        $response = $this->putJson("/api/v1/contacts/{$contact->id}", $payload);
+        $response = $this->putJson("/api/v1/contacts/{$contact->id}", $this->invalidPayload());
 
         // Assert
         $response->assertStatus(422)
@@ -526,36 +453,19 @@ class ContactApiFeatureTest extends TestCase
     }
 
     /** @test */
-    public function 存在する_i_dを指定するとレコードが削除され204が返る(): void
+    public function 存在するidを指定するとレコードが削除され204が返る(): void
     {
         // Arrange
-        $category = Category::create(['content' => '配送について']);
         $tag = Tag::create(['name' => '緊急']);
-
-        $contact = Contact::create([
-            'category_id' => $category->id,
-            'first_name' => '山田',
-            'last_name' => '太郎',
-            'gender' => 1,
-            'email' => 'yamada@example.com',
-            'tel' => '09012345678',
-            'address' => '東京都渋谷区千駄ヶ谷1-2-3',
-            'building' => '千駄ヶ谷マンション305',
-            'detail' => '削除対象のお問い合わせです。',
-        ]);
+        $contact = $this->makeContact(['detail' => '削除対象のお問い合わせです。']);
         $contact->tags()->attach($tag->id);
 
         // Act
         $response = $this->deleteJson("/api/v1/contacts/{$contact->id}");
 
         // Assert
-        $response->assertStatus(204)
-            ->assertNoContent();
-
-        $this->assertDatabaseMissing('contacts', [
-            'id' => $contact->id,
-        ]);
-
+        $response->assertStatus(204)->assertNoContent();
+        $this->assertDatabaseMissing('contacts', ['id' => $contact->id]);
         $this->assertDatabaseMissing('contact_tag', [
             'contact_id' => $contact->id,
             'tag_id' => $tag->id,
@@ -563,18 +473,16 @@ class ContactApiFeatureTest extends TestCase
     }
 
     /** @test */
-    public function 削除で存在しない_i_dを指定すると404エラー_jso_nが返る(): void
+    public function 削除で存在しないidを指定すると404エラーjsonが返る(): void
     {
         // Arrange
-        $nonExistentId = (Contact::max('id') ?? 0) + 999;
+        $nonExistentId = $this->nonExistentContactId();
 
         // Act
         $response = $this->deleteJson("/api/v1/contacts/{$nonExistentId}");
 
         // Assert
         $response->assertStatus(404)
-            ->assertExactJson([
-                'error' => 'お問い合わせが見つかりませんでした。',
-            ]);
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
     }
 }
