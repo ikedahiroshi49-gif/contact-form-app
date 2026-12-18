@@ -47,18 +47,49 @@ class TagControllerTest extends TestCase
     public function 認証ユーザーはタグを更新できる(): void
     {
         // Arrange
-        $tag = Tag::factory()->create(['name' => '更新前タグ']);
-        $payload = ['name' => '更新後タグ'];
+        $user = User::factory()->create();
+        $tag = Tag::factory()->create(['name' => '更新タグ']);
 
         // Act
-        $response = $this->actingAsUser()->put(route('admin.tags.update', $tag), $payload);
-
+        $response = $this->actingAs($user)->put('/admin/tags/' . $tag->id, ['name' => '更新後タグ']);
         // Assert
         $response->assertRedirect('/admin');
         $this->assertDatabaseHas('tags', [
             'id' => $tag->id,
             'name' => '更新後タグ',
         ]);
+    }
+
+    /** @test */
+    public function 認証ユーザーは他で使用されているタグ名へ変更できない(): void
+    {
+        // Arrange
+        $user = User::factory()->create();
+        Tag::factory()->create(['name' => '既存タグ']);
+        $targetTag = Tag::factory()->create(['name' => '更新前タグ']);
+
+        // Act
+        // Act
+        $response = $this->actingAs($user)
+            ->from('/admin')
+            ->put('/admin/tags/' . $targetTag->id, ['name' => '既存タグ']);
+
+        // Assert
+        $response->assertRedirect('/admin');
+        $response->assertSessionHasErrors(['name']);
+        $this->assertDatabaseHas('tags', [
+            'id' => $targetTag->id,
+            'name' => '更新前タグ',
+        ]);
+
+        // Assert
+        $response->assertRedirect('/admin');
+        $response->assertSessionHasErrors(['name']);
+        $this->assertDatabaseHas('tags', [
+            'id' => $targetTag->id,
+            'name' => '更新前タグ',
+        ]);
+
     }
 
     /** @test */
