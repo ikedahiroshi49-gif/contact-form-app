@@ -66,36 +66,81 @@ erDiagram
 1 リポジトリをクローンします。
 
  ```bash
- git clone git@github.com:ikedahiroshi49-gif/contact-form-app.git
+ git clone https://github.com/ikedahiroshi49-gif/contact-form-app.git
  cd contact-form-app
  ```
 
 2 環境変数ファイルを作成し、DB接続情報などを設定します。
 
  ```bash
- cp .env.example .env
+ .env ファイルを開き、データベース接続情報が以下と一致していることを確認します。
+
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=sail
+DB_PASSWORD=password
+
+重要: DB_HOST は localhost や 127.0.0.1 ではなく、Dockerコンテナ名である mysql を指定します。
  ```
 
 3 コンテナ起動・依存パッケージのインストールを行います。
 
  ```bash
- docker compose up -d --build
- docker compose exec app composer install
- docker compose exec app php artisan key:generate
+ # Composerパッケージをインストール
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    -e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+    laravelsail/php82-composer:latest \
+    composer install
+
  ```
 
- 4 フロントエンドの依存パッケージをインストールし、アセットをビルドします（使用している場合）。
+ 4 フロントエンドの依存パッケージをインストールし、アセットをビルドします。
 
 ```bash
-docker compose exec app npm install
-docker compose exec app npm run build
-```
+# Sailを起動
+./vendor/bin/sail up -d
 
-5 マイグレーションおよびシーディングを実行します。
+# アプリケーションキーを生成
+./vendor/bin/sail artisan key:generate
 
-```bash
- docker compose exec app php artisan migrate --seed
-```
+# NPM依存パッケージのインストール
+> 重要: sail npm install を実行する前に、必ずSailコンテナが起動していることを確認してください。
+sail npm install
+
+# Tailwind CSSのインストール
+sail npm install -D tailwindcss@^3.4.0 postcss autoprefixer
+sail npm install alpinejs
+
+# 設定ファイルの生成
+sail npx tailwindcss init -p
+
+# Tailwind CSSのテンプレートパス設定
+tailwind.config.js を開き、以下のように設定します。
+/** @type {import("tailwindcss").Config} */
+export default {
+  content: [
+    "./resources/**/*.blade.php",
+    "./resources/**/*.js",
+    "./resources/**/*.vue",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+ ```
+
+6 データベースのマイグレーションおよびシーディングを実行します。
+
+ ```bash
+# データベースのマイグレーションおよびシーディングを実行します。
+./vendor/bin/sail artisan migrate --seed
+ ```
 
 ## 使用技術
 - フレームワーク / 言語: Laravel (PHP) / HTML5 / CSS3 (Blade) / REST API (JSON)
